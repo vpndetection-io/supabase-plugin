@@ -1,0 +1,122 @@
+import { assertEquals, assertMatch, assertThrows } from '@std/assert';
+import { Webhook } from 'standardwebhooks';
+import { decide, handler, lookup, readSettings, refusal, type Settings, USER_AGENT } from './hook.ts';
+
+const SECRET = btoa('a hook secret of thirty-two bytes!');
+const SETTINGS: Settings = readSettings((name) =>
+  ({
+    VPNDETECTION_API_KEY: 'key',
+    BEFORE_USER_CREATED_HOOK_SECRET: `v1,whsec_${SECRET}`,
+    VPNDETECTION_NEVER_CHECK: '203.0.113.9',
+  })[name]
+);
+const CLEAN = {
+  ip: '8.8.8.8',
+  is_bogon: false,
+  is_vpn: false,
+  is_tor: false,
+  is_relay: false,
+  is_hosting: true,
+  is_resproxy: false,
+  is_dcproxy: false,
+  is_mobproxy: false,
+  is_pubproxy: false,
+};
+
+function signed(ip: string, secret = SECRET): Request {
+  const body = JSON.stringify({
+    metadata: { uuid: crypto.randomUUID(), name: 'before-user-created', ip_address: ip },
+    user: { email: 'a@example.com' },
+  });
+  const id = `msg_${crypto.randomUUID()}`;
+  const timestamp = new Date();
+  const signature = new Webhook(secret).sign(id, timestamp, body);
+  const headers = {
+    'webhook-id': id,
+    'webhook-timestamp': String(Math.floor(timestamp.getTime() / 1000)),
+    'webhook-signature': signature,
+  };
+  return new Request('http://localhost/', { method: 'POST', body, headers });
+}
+
+function stub(answer: (url: string) => Response): { fetch: typeof fetch; seen: Request[] } {
+  const seen: Request[] = [];
+  const fake = (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    seen.push(request);
+    return Promise.resolve(answer(request.url));
+  };
+  return { fetch: fake as typeof fetch, seen };
+}
+
+Deno.test('settings refuse a VPN, Tor and proxies by default, and take a list', () => {
+  assertEquals(SETTINGS.refuse, ['vpn', 'tor', 'proxy']);
+  assertEquals(SETTINGS.hookSecret, SECRET);
+  assertEquals(readSettings((name) => (name === 'VPNDETECTION_REFUSE' ? 'vpn, hosting' : undefined)).refuse, [
+    'vpn',
+    'hosting',
+  ]);
+  assertThrows(
+    () => readSettings((name) => (name === 'VPNDETECTION_REFUSE' ? 'vpn,datacenter' : undefined)),
+    Error,
+    'datacenter',
+  );
+});
+
+Deno.test('a raised flag refuses, a missing one is unknown, a bogon never refuses', () => {
+  assertEquals(decide({ ...CLEAN, is_vpn: true }, SETTINGS.refuse), { refuse: true, signal: 'vpn' });
+  assertEquals(decide({ ...CLEAN, is_mobproxy: true }, SETTINGS.refuse), { refuse: true, signal: 'proxy' });
+  assertEquals(decide(CLEAN, SETTINGS.refuse), { refuse: false, unknown: [] });
+  assertEquals(decide({ ip: '8.8.8.8', is_vpn: false, is_tor: false }, SETTINGS.refuse), {
+    refuse: false,
+    unknown: ['proxy'],
+  });
+  assertEquals(decide({ ip: '10.0.0.1', is_bogon: true, is_vpn: true }, SETTINGS.refuse), {
+    refuse: false,
+    unknown: [],
+  });
+  assertEquals(decide({ ...CLEAN, is_relay: true }, SETTINGS.refuse), { refuse: false, unknown: [] });
+});
+
+Deno.test('the lookup sends the key and the brand first in the User-Agent, and fails open', async () => {
+  const ok = stub(() => Response.json(CLEAN));
+  assertEquals(await lookup('2606:4700:4700::1111', 'key', ok.fetch), CLEAN);
+  assertEquals(ok.seen[0].url, 'https://api.vpndetection.io/2606%3A4700%3A4700%3A%3A1111');
+  assertEquals(ok.seen[0].headers.get('authorization'), 'Bearer key');
+  assertEquals(ok.seen[0].headers.get('user-agent'), USER_AGENT);
+  assertMatch(USER_AGENT, /^vpndetection-supabase\/\d+\.\d+\.\d+$/);
+  assertEquals(
+    await lookup('8.8.8.8', 'key', stub(() => Response.json({ error: 'quota' }, { status: 429 })).fetch),
+    null,
+  );
+  assertEquals(
+    await lookup('8.8.8.8', 'key', (() => Promise.reject(new TypeError('network down'))) as typeof fetch),
+    null,
+  );
+  assertEquals(await lookup('8.8.8.8', 'key', stub(() => Response.json(['8.8.8.8'])).fetch), null);
+});
+
+Deno.test('the hook refuses with a 200 carrying the error, never a 4xx status', async () => {
+  const response = await handler(SETTINGS, stub(() => Response.json({ ...CLEAN, is_vpn: true })).fetch)(
+    signed('198.51.100.7'),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(await response.json(), { error: { http_code: 403, message: refusal('vpn') } });
+});
+
+Deno.test('the hook allows a clean address, an API failure and the never-check list', async () => {
+  const clean = stub(() => Response.json(CLEAN));
+  assertEquals(await (await handler(SETTINGS, clean.fetch)(signed('8.8.8.8'))).json(), {});
+  const down = stub(() => new Response('bad gateway', { status: 502 }));
+  assertEquals(await (await handler(SETTINGS, down.fetch)(signed('8.8.8.8'))).json(), {});
+  const server = stub(() => Response.json({ ...CLEAN, is_vpn: true }));
+  assertEquals(await (await handler(SETTINGS, server.fetch)(signed('203.0.113.9'))).json(), {});
+  assertEquals(server.seen, []);
+});
+
+Deno.test('a request not signed with the hook secret is refused before any lookup', async () => {
+  const api = stub(() => Response.json(CLEAN));
+  const response = await handler(SETTINGS, api.fetch)(signed('8.8.8.8', btoa('some other secret, not this hook!')));
+  assertEquals(response.status, 401);
+  assertEquals(api.seen, []);
+});

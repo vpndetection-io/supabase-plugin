@@ -1,0 +1,141 @@
+import { Webhook } from 'standardwebhooks';
+
+// The template's own version, held to CHANGELOG.md's newest by check.sh. The User-Agent names the brand
+// first, as every VPNDetection client does.
+export const VERSION = '1.0.0';
+export const USER_AGENT = `vpndetection-supabase/${VERSION}`;
+
+const API_URL = 'https://api.vpndetection.io';
+
+// Supabase waits 5 s for the hook, then retries it. The lookup gets less, so a slow answer lets the
+// sign-up through rather than failing it.
+const LOOKUP_BUDGET_MS = 3000;
+
+// Each signal a project can refuse, with the flags that raise it and how the refusal names it.
+const SIGNALS = {
+  vpn: { flags: ['is_vpn'], label: 'a VPN' },
+  tor: { flags: ['is_tor'], label: 'Tor' },
+  relay: { flags: ['is_relay'], label: 'a privacy relay' },
+  proxy: { flags: ['is_resproxy', 'is_dcproxy', 'is_mobproxy', 'is_pubproxy'], label: 'a proxy' },
+  hosting: { flags: ['is_hosting'], label: 'a hosting network' },
+} as const;
+
+export type Signal = keyof typeof SIGNALS;
+
+// A relay (iCloud Private Relay, a browser's own) is a privacy feature, not a way round a ban, so it is
+// allowed unless a project refuses it. So is hosting, where offices and cloud desktops sign up from.
+const DEFAULT_REFUSE: Signal[] = ['vpn', 'tor', 'proxy'];
+
+export type Settings = {
+  apiKey: string;
+  hookSecret: string;
+  refuse: Signal[];
+  neverCheck: Set<string>;
+};
+
+export type Lookup = Record<string, unknown>;
+
+export type Verdict = { refuse: false; unknown: Signal[] } | { refuse: true; signal: Signal };
+
+export function readSettings(get: (name: string) => string | undefined): Settings {
+  const list = (value: string | undefined) => (value ?? '').split(/[\s,]+/).filter((item) => item !== '');
+  const refuse = get('VPNDETECTION_REFUSE') === undefined ? DEFAULT_REFUSE : list(get('VPNDETECTION_REFUSE'));
+  const unknown = refuse.filter((signal) => !(signal in SIGNALS));
+  if (unknown.length > 0) {
+    throw new Error(`VPNDETECTION_REFUSE names ${unknown.join(', ')}; it takes ${Object.keys(SIGNALS).join(', ')}`);
+  }
+  return {
+    apiKey: (get('VPNDETECTION_API_KEY') ?? '').trim(),
+    hookSecret: (get('BEFORE_USER_CREATED_HOOK_SECRET') ?? '').replace(/^v1,whsec_/, '').trim(),
+    refuse: refuse as Signal[],
+    // The project's own servers: an invite or a generated link carries the caller's address, and nothing
+    // in the payload says so.
+    neverCheck: new Set(list(get('VPNDETECTION_NEVER_CHECK'))),
+  };
+}
+
+// A flag the key's plan doesn't answer is missing, never false: it is reported as unknown, and refuses
+// nothing. A private or reserved address is never refused.
+export function decide(answer: Lookup, refuse: Signal[]): Verdict {
+  if (answer['is_bogon'] === true) {
+    return { refuse: false, unknown: [] };
+  }
+  const unknown: Signal[] = [];
+  for (const signal of refuse) {
+    const flags = SIGNALS[signal].flags.map((flag) => answer[flag]);
+    if (flags.some((value) => value === true)) {
+      return { refuse: true, signal };
+    }
+    if (flags.some((value) => value === undefined)) {
+      unknown.push(signal);
+    }
+  }
+  return { refuse: false, unknown };
+}
+
+export function refusal(signal: Signal): string {
+  return `Sign-ups through ${SIGNALS[signal].label} aren't accepted here. Try again without it.`;
+}
+
+// Any failure of ours answers null, which lets the sign-up through.
+export async function lookup(ip: string, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<Lookup | null> {
+  try {
+    const response = await fetchImpl(`${API_URL}/${encodeURIComponent(ip)}`, {
+      headers: { Authorization: `Bearer ${apiKey}`, 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(LOOKUP_BUDGET_MS),
+    });
+    if (!response.ok) {
+      console.error(`VPNDetection answered ${response.status} for ${ip}: ${await response.text()}`);
+      return null;
+    }
+    const answer: unknown = await response.json();
+    if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) {
+      console.error(`VPNDetection answered ${ip} with no object: ${JSON.stringify(answer)}`);
+      return null;
+    }
+    return answer as Lookup;
+  } catch (error) {
+    console.error(`VPNDetection lookup of ${ip} failed: ${error}`);
+    return null;
+  }
+}
+
+const ALLOW = () => Response.json({});
+
+// To refuse, the hook answers 200 with an error object: Supabase shows the visitor its message and status.
+// A 4xx status line would reach them as "Invalid payload sent to hook" instead.
+const REFUSE = (signal: Signal) => Response.json({ error: { http_code: 403, message: refusal(signal) } });
+
+export function handler(settings: Settings, fetchImpl: typeof fetch = fetch): (request: Request) => Promise<Response> {
+  const webhook = new Webhook(settings.hookSecret);
+  return async (request) => {
+    const body = await request.text();
+    let payload: { metadata?: { ip_address?: unknown } };
+    try {
+      payload = webhook.verify(body, Object.fromEntries(request.headers)) as typeof payload;
+    } catch {
+      return Response.json({ error: 'not signed with this hook secret' }, { status: 401 });
+    }
+    const ip = typeof payload.metadata?.ip_address === 'string' ? payload.metadata.ip_address.trim() : '';
+    if (ip === '' || settings.neverCheck.has(ip)) {
+      return ALLOW();
+    }
+    if (settings.apiKey === '') {
+      console.error('VPNDETECTION_API_KEY is not set, so no sign-up is checked');
+      return ALLOW();
+    }
+    const answer = await lookup(ip, settings.apiKey, fetchImpl);
+    if (answer === null) {
+      return ALLOW();
+    }
+    const verdict = decide(answer, settings.refuse);
+    if (verdict.refuse) {
+      console.log(`refused ${ip}: ${verdict.signal}`);
+      return REFUSE(verdict.signal);
+    }
+    if (verdict.unknown.length > 0) {
+      console.log(`allowed ${ip}, unknown on this key: ${verdict.unknown.join(', ')}`);
+    }
+    return ALLOW();
+  };
+}
