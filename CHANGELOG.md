@@ -1,3 +1,13 @@
 # Changelog
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
+
+## 1.0.0 - 2026-12-16
+
+### Features
+
+- Refuse sign-ups to a Supabase project that come through a VPN, Tor or a proxy, from Auth's Before User Created hook ([`6f12128`](https://github.com/vpndetection-io/supabase-plugin/commit/6f12128248fb182e852a997b04cb06fbfe333fb5))
+
+### Documentation
+
+- Have Auth take the sign-up's address from Supabase's edge ([`b738f24`](https://github.com/vpndetection-io/supabase-plugin/commit/b738f243f59f61ccf02ad7a76e4aa8ebb4800319))
