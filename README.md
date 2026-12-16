@@ -21,6 +21,14 @@ Auth signs each call with the hook's own secret rather than a user's JWT, hence 
 supabase secrets set BEFORE_USER_CREATED_HOOK_SECRET='v1,whsec_<the secret>'
 ```
 
+Last, have Auth take the sign-up's address from Supabase's own edge. By default it takes the first address in `X-Forwarded-For`, which the visitor's own request can set, so the hook would check whatever address they wrote there. With a [personal access token](https://supabase.com/dashboard/account/tokens):
+
+```console
+curl -X PATCH https://api.supabase.com/v1/projects/<project-ref>/config/auth \
+  -H 'Authorization: Bearer <your access token>' -H 'Content-Type: application/json' \
+  -d '{"security_sb_forwarded_for_enabled": true}'
+```
+
 ## Settings
 
 Each is a secret on the function (`supabase secrets set NAME=value`).
