@@ -1,12 +1,12 @@
-# [<img src="https://s3.vpndetection.io/vpndetection-public/brand/mark.svg" alt="VPNDetection" height="28"/>](https://vpndetection.io/) VPNDetection for Supabase Auth
+# [<img src="https://s3.vpndetection.io/vpndetection-public/brand/mark.svg" alt="VPNDetection" height="28"/>](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin) VPNDetection for Supabase Auth
 
 [![license](https://img.shields.io/github/license/vpndetection-io/supabase-plugin)](LICENSE)
 
-Refuse sign-ups that come through a VPN, Tor or a proxy in your [Supabase](https://supabase.com) project. This is an Edge Function for Supabase Auth's [Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook): before Auth creates a user, it looks up the address the sign-up came from with the [VPNDetection](https://vpndetection.io) API, then lets the sign-up through or refuses it with a message the visitor sees.
+Refuse sign-ups that come through a VPN, Tor or a proxy in your [Supabase](https://supabase.com) project. This is an Edge Function for Supabase Auth's [Before User Created hook](https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook): before Auth creates a user, it looks up the address the sign-up came from with the [VPNDetection](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin) API, then lets the sign-up through or refuses it with a message the visitor sees.
 
 ## Getting Started
 
-Get a key at https://app.vpndetection.io, then copy the function into your project and set the key as one of its secrets:
+Get a key at [app.vpndetection.io](https://app.vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin), then copy the function into your project and set the key as one of its secrets:
 
 ```console
 git clone --depth 1 https://github.com/vpndetection-io/supabase-plugin
@@ -50,7 +50,7 @@ Each is a secret on the function (`supabase secrets set NAME=value`).
 
 ## What it sends
 
-For each sign-up, the address it came from, with your key, to https://api.vpndetection.io, naming `vpndetection-supabase/<version>` in the User-Agent. Nothing about the user, such as their email, leaves your project. Our privacy policy is at https://vpndetection.io/privacy, and questions go to support@vpndetection.io.
+For each sign-up, the address it came from, with your key, to https://api.vpndetection.io, naming `vpndetection-supabase/<version>` in the User-Agent. Nothing about the user, such as their email, leaves your project. Our privacy policy is at [vpndetection.io/privacy](https://vpndetection.io/privacy?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin), and questions go to support@vpndetection.io.
 
 ## Other Libraries
 
@@ -60,7 +60,7 @@ There are official VPNDetection client libraries available for many languages in
 
 VPN Detection API: Accurate anonymity detection identifying VPNs, residential proxies, hosting servers, Tor nodes, CDNs, relays and more.
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.vpndetection.io/vpndetection-public/brand/logo-dark.svg"><img src="https://s3.vpndetection.io/vpndetection-public/brand/logo.svg" alt="VPNDetection" height="40"/></picture>](https://vpndetection.io/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.vpndetection.io/vpndetection-public/brand/logo-dark.svg"><img src="https://s3.vpndetection.io/vpndetection-public/brand/logo.svg" alt="VPNDetection" height="40"/></picture>](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin)
 
 ## License
 
