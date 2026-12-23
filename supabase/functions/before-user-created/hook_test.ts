@@ -19,6 +19,7 @@ const CLEAN = {
   is_hosting: true,
   is_resproxy: false,
   is_dcproxy: false,
+  is_ispproxy: false,
   is_mobproxy: false,
   is_pubproxy: false,
 };
@@ -65,7 +66,9 @@ Deno.test('settings refuse a VPN, Tor and proxies by default, and take a list', 
 
 Deno.test('a raised flag refuses, a missing one is unknown, a bogon never refuses', () => {
   assertEquals(decide({ ...CLEAN, is_vpn: true }, SETTINGS.refuse), { refuse: true, signal: 'vpn' });
-  assertEquals(decide({ ...CLEAN, is_mobproxy: true }, SETTINGS.refuse), { refuse: true, signal: 'proxy' });
+  for (const flag of ['is_resproxy', 'is_dcproxy', 'is_ispproxy', 'is_mobproxy', 'is_pubproxy']) {
+    assertEquals(decide({ ...CLEAN, [flag]: true }, SETTINGS.refuse), { refuse: true, signal: 'proxy' }, flag);
+  }
   assertEquals(decide(CLEAN, SETTINGS.refuse), { refuse: false, unknown: [] });
   assertEquals(decide({ ip: '8.8.8.8', is_vpn: false, is_tor: false }, SETTINGS.refuse), {
     refuse: false,

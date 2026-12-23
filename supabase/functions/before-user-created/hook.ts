@@ -16,7 +16,7 @@ const SIGNALS = {
   vpn: { flags: ['is_vpn'], label: 'a VPN' },
   tor: { flags: ['is_tor'], label: 'Tor' },
   relay: { flags: ['is_relay'], label: 'a privacy relay' },
-  proxy: { flags: ['is_resproxy', 'is_dcproxy', 'is_mobproxy', 'is_pubproxy'], label: 'a proxy' },
+  proxy: { flags: ['is_resproxy', 'is_dcproxy', 'is_ispproxy', 'is_mobproxy', 'is_pubproxy'], label: 'a proxy' },
   hosting: { flags: ['is_hosting'], label: 'a hosting network' },
 } as const;
 
