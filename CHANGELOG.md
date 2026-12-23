@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.1 - 2026-12-23
+
+### Fixes
+
+- Count ISP proxies as proxies ([`30ce24d`](https://github.com/vpndetection-io/supabase-plugin/commit/30ce24d3be7eeb74076d4bbcf09cf0605f7151b6))
+
 ## 1.0.0 - 2026-12-16
 
 ### Features
