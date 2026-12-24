@@ -92,7 +92,7 @@ All of them are secrets of the function (`supabase secrets set NAME=value`).
 | `VPNDETECTION_API_KEY` | Your key. Without one everybody gets in. |
 | `BEFORE_USER_CREATED_HOOK_SECRET` | The hook's secret from step 3. |
 
-**Leave `relay` out**, since it means people on an iPhone with iCloud Private Relay, or at an office whose traffic leaves through a company gateway. They can still be refused as something else, because the function goes down your list and stops at the first kind that fits. Some relay addresses are in proxy networks too, so on a key that answers for proxies, `proxy` costs you some iPhone users. If that is too many, set the list to `vpn,tor`. `hosting` costs you more of them, and [people at work](https://docs.vpndetection.io/guides/relays?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin) as well.
+**Leave `relay` out**, since it means people on an iPhone with iCloud Private Relay, or at an office whose traffic leaves through a company gateway. Many relay addresses are in a hosting or a proxy network too, and the function doesn't hold that against them. `proxy` still costs you some people on [a phone network](https://docs.vpndetection.io/guides/relays?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin), where one phone with a proxy app marks an address that thousands share. If that is too many, set the list to `vpn,tor`.
 
 A kind your key's answers don't cover refuses nobody. The log says so each time, as in `allowed 128.100.5.23, unknown on this key: proxy`, and [the API reference](https://docs.vpndetection.io/api?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin) shows which keys cover it.
 
@@ -108,7 +108,7 @@ For each new user, `https://api.vpndetection.io` gets their address, your key an
 
 ## Other Libraries
 
-There are official VPNDetection client libraries available for many languages including PHP, Python, Go, Java, and Ruby. See our GitHub at https://github.com/vpndetection-io for more.
+There are official VPNDetection client libraries available for many languages including PHP, Python, Go, Java, Ruby, and many popular frameworks such as Django, Rails, and Laravel. See our GitHub at https://github.com/vpndetection-io for more.
 
 ## About VPNDetection
 

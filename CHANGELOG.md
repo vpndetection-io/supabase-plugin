@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.2 - 2026-12-24
+
+### Fixes
+
+- Judge a privacy relay as a relay alone: people on iCloud Private Relay or behind a company gateway were refused as a proxy, or as hosting, though relays are allowed ([`b3d61d3`](https://github.com/vpndetection-io/supabase-plugin/commit/b3d61d37ee28e01dc54f10a7aa4df6d23d2c1470))
+
 ## 1.0.1 - 2026-12-23
 
 ### Fixes
