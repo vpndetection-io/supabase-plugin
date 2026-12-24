@@ -26,6 +26,10 @@ export type Signal = keyof typeof SIGNALS;
 // allowed unless a project refuses it. So is hosting, where offices and cloud desktops sign up from.
 const DEFAULT_REFUSE: Signal[] = ['vpn', 'tor', 'proxy'];
 
+// Many addresses of iCloud Private Relay and company gateways are on hosting networks or seen in proxy pools as
+// well, so neither counts against a relay: `relay` alone says what becomes of its people.
+const NOT_FOR_RELAYS: Signal[] = ['hosting', 'proxy'];
+
 export type Settings = {
   apiKey: string;
   hookSecret: string;
@@ -62,6 +66,9 @@ export function decide(answer: Lookup, refuse: Signal[]): Verdict {
   }
   const unknown: Signal[] = [];
   for (const signal of refuse) {
+    if (answer['is_relay'] === true && NOT_FOR_RELAYS.includes(signal)) {
+      continue;
+    }
     const flags = SIGNALS[signal].flags.map((flag) => answer[flag]);
     if (flags.some((value) => value === true)) {
       return { refuse: true, signal };

@@ -81,6 +81,14 @@ Deno.test('a raised flag refuses, a missing one is unknown, a bogon never refuse
   assertEquals(decide({ ...CLEAN, is_relay: true }, SETTINGS.refuse), { refuse: false, unknown: [] });
 });
 
+Deno.test('a relay is refused as a relay alone, never as a proxy or hosting', () => {
+  const relay = { ...CLEAN, is_relay: true, is_hosting: true, is_resproxy: true };
+  assertEquals(decide(relay, SETTINGS.refuse), { refuse: false, unknown: [] });
+  assertEquals(decide(relay, ['vpn', 'proxy', 'hosting']), { refuse: false, unknown: [] });
+  assertEquals(decide(relay, ['proxy', 'relay']), { refuse: true, signal: 'relay' });
+  assertEquals(decide({ ...relay, is_vpn: true }, SETTINGS.refuse), { refuse: true, signal: 'vpn' });
+});
+
 Deno.test('the lookup sends the key and the brand first in the User-Agent, and fails open', async () => {
   const ok = stub(() => Response.json(CLEAN));
   assertEquals(await lookup('2606:4700:4700::1111', 'key', ok.fetch), CLEAN);
