@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2026-12-24
+
+### Fixes
+
+- Refuse VPNs, Tor and proxies when `VPNDETECTION_REFUSE` is blank, which used to refuse nobody ([`a3b7e9c`](https://github.com/vpndetection-io/supabase-plugin/commit/a3b7e9cfa320d29ed5c06291f69c11989dcded78))
+
 ## 1.0.2 - 2026-12-24
 
 ### Fixes
