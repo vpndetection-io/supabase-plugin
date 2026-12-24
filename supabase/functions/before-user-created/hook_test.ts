@@ -53,6 +53,11 @@ function stub(answer: (url: string) => Response): { fetch: typeof fetch; seen: R
 Deno.test('settings refuse a VPN, Tor and proxies by default, and take a list', () => {
   assertEquals(SETTINGS.refuse, ['vpn', 'tor', 'proxy']);
   assertEquals(SETTINGS.hookSecret, SECRET);
+  assertEquals(readSettings((name) => (name === 'VPNDETECTION_REFUSE' ? ' ' : undefined)).refuse, [
+    'vpn',
+    'tor',
+    'proxy',
+  ]);
   assertEquals(readSettings((name) => (name === 'VPNDETECTION_REFUSE' ? 'vpn, hosting' : undefined)).refuse, [
     'vpn',
     'hosting',

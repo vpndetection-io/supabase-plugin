@@ -43,7 +43,8 @@ export type Verdict = { refuse: false; unknown: Signal[] } | { refuse: true; sig
 
 export function readSettings(get: (name: string) => string | undefined): Settings {
   const list = (value: string | undefined) => (value ?? '').split(/[\s,]+/).filter((item) => item !== '');
-  const refuse = get('VPNDETECTION_REFUSE') === undefined ? DEFAULT_REFUSE : list(get('VPNDETECTION_REFUSE'));
+  const named = list(get('VPNDETECTION_REFUSE'));
+  const refuse = named.length > 0 ? named : DEFAULT_REFUSE;
   const unknown = refuse.filter((signal) => !(signal in SIGNALS));
   if (unknown.length > 0) {
     throw new Error(`VPNDETECTION_REFUSE names ${unknown.join(', ')}; it takes ${Object.keys(SIGNALS).join(', ')}`);
