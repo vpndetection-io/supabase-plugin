@@ -11,12 +11,15 @@ const API_URL = 'https://api.vpndetection.io';
 // sign-up through rather than failing it.
 const LOOKUP_BUDGET_MS = 3000;
 
+const PROXY_FLAGS = ['is_resproxy', 'is_dcproxy', 'is_ispproxy', 'is_mobproxy', 'is_pubproxy'];
+
 // Each signal a project can refuse, with the flags that raise it and how the refusal names it.
 const SIGNALS = {
   vpn: { flags: ['is_vpn'], label: 'a VPN' },
   tor: { flags: ['is_tor'], label: 'Tor' },
   relay: { flags: ['is_relay'], label: 'a privacy relay' },
-  proxy: { flags: ['is_resproxy', 'is_dcproxy', 'is_ispproxy', 'is_mobproxy', 'is_pubproxy'], label: 'a proxy' },
+  proxy: { flags: PROXY_FLAGS, label: 'a proxy' },
+  phoneproxy: { flags: PROXY_FLAGS, label: 'a proxy on a phone network' },
   hosting: { flags: ['is_hosting'], label: 'a hosting network' },
 } as const;
 
@@ -28,7 +31,7 @@ const DEFAULT_REFUSE: Signal[] = ['vpn', 'tor', 'proxy'];
 
 // Many addresses of iCloud Private Relay and company gateways are on hosting networks or seen in proxy pools as
 // well, so neither counts against a relay: `relay` alone says what becomes of its people.
-const NOT_FOR_RELAYS: Signal[] = ['hosting', 'proxy'];
+const NOT_FOR_RELAYS: Signal[] = ['hosting', 'proxy', 'phoneproxy'];
 
 export type Settings = {
   apiKey: string;
@@ -39,7 +42,8 @@ export type Settings = {
 
 export type Lookup = Record<string, unknown>;
 
-export type Verdict = { refuse: false; unknown: Signal[] } | { refuse: true; signal: Signal };
+// `allowed` is what the answer raises and the project doesn't refuse.
+export type Verdict = { refuse: false; allowed: Signal[]; unknown: Signal[] } | { refuse: true; signal: Signal };
 
 export function readSettings(get: (name: string) => string | undefined): Settings {
   const list = (value: string | undefined) => (value ?? '').split(/[\s,]+/).filter((item) => item !== '');
@@ -59,26 +63,34 @@ export function readSettings(get: (name: string) => string | undefined): Setting
   };
 }
 
+// A phone network puts thousands of people behind one address, and one phone with a proxy app marks it for all of
+// them, so `proxy` leaves those addresses to `phoneproxy`.
+function counts(signal: Signal, answer: Lookup): boolean {
+  if (answer['is_relay'] === true && NOT_FOR_RELAYS.includes(signal)) {
+    return false;
+  }
+  if (signal === 'proxy') {
+    return answer['is_carrier'] !== true;
+  }
+  return signal !== 'phoneproxy' || answer['is_carrier'] !== false;
+}
+
 // A flag the key's plan doesn't answer is missing, never false: it is reported as unknown, and refuses
 // nothing. A private or reserved address is never refused.
 export function decide(answer: Lookup, refuse: Signal[]): Verdict {
   if (answer['is_bogon'] === true) {
-    return { refuse: false, unknown: [] };
+    return { refuse: false, allowed: [], unknown: [] };
   }
-  const unknown: Signal[] = [];
-  for (const signal of refuse) {
-    if (answer['is_relay'] === true && NOT_FOR_RELAYS.includes(signal)) {
-      continue;
-    }
-    const flags = SIGNALS[signal].flags.map((flag) => answer[flag]);
-    if (flags.some((value) => value === true)) {
-      return { refuse: true, signal };
-    }
-    if (flags.some((value) => value === undefined)) {
-      unknown.push(signal);
-    }
+  const raised = (signal: Signal) =>
+    counts(signal, answer) && SIGNALS[signal].flags.some((flag) => answer[flag] === true);
+  const refused = refuse.find(raised);
+  if (refused !== undefined) {
+    return { refuse: true, signal: refused };
   }
-  return { refuse: false, unknown };
+  const unanswered = (signal: Signal) =>
+    counts(signal, answer) && SIGNALS[signal].flags.some((flag) => answer[flag] === undefined);
+  const allowed = (Object.keys(SIGNALS) as Signal[]).filter(raised);
+  return { refuse: false, allowed, unknown: refuse.filter(unanswered) };
 }
 
 export function refusal(signal: Signal): string {
@@ -140,6 +152,9 @@ export function handler(settings: Settings, fetchImpl: typeof fetch = fetch): (r
     if (verdict.refuse) {
       console.log(`refused ${ip}: ${verdict.signal}`);
       return REFUSE(verdict.signal);
+    }
+    if (settings.refuse.includes('proxy') && verdict.allowed.includes('phoneproxy')) {
+      console.log(`allowed ${ip}: ${SIGNALS.phoneproxy.label}, which VPNDETECTION_REFUSE doesn't name (phoneproxy)`);
     }
     if (verdict.unknown.length > 0) {
       console.log(`allowed ${ip}, unknown on this key: ${verdict.unknown.join(', ')}`);

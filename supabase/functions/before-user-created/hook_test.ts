@@ -1,6 +1,6 @@
 import { assertEquals, assertMatch, assertThrows } from '@std/assert';
 import { Webhook } from 'standardwebhooks';
-import { decide, handler, lookup, readSettings, refusal, type Settings, USER_AGENT } from './hook.ts';
+import { decide, handler, lookup, readSettings, refusal, type Settings, USER_AGENT, type Verdict } from './hook.ts';
 
 const SECRET = btoa('a hook secret of thirty-two bytes!');
 const SETTINGS: Settings = readSettings((name) =>
@@ -22,6 +22,7 @@ const CLEAN = {
   is_ispproxy: false,
   is_mobproxy: false,
   is_pubproxy: false,
+  is_carrier: false,
 };
 
 function signed(ip: string, secret = SECRET): Request {
@@ -74,24 +75,61 @@ Deno.test('a raised flag refuses, a missing one is unknown, a bogon never refuse
   for (const flag of ['is_resproxy', 'is_dcproxy', 'is_ispproxy', 'is_mobproxy', 'is_pubproxy']) {
     assertEquals(decide({ ...CLEAN, [flag]: true }, SETTINGS.refuse), { refuse: true, signal: 'proxy' }, flag);
   }
-  assertEquals(decide(CLEAN, SETTINGS.refuse), { refuse: false, unknown: [] });
+  assertEquals(decide(CLEAN, SETTINGS.refuse), { refuse: false, allowed: ['hosting'], unknown: [] });
   assertEquals(decide({ ip: '8.8.8.8', is_vpn: false, is_tor: false }, SETTINGS.refuse), {
     refuse: false,
+    allowed: [],
     unknown: ['proxy'],
   });
   assertEquals(decide({ ip: '10.0.0.1', is_bogon: true, is_vpn: true }, SETTINGS.refuse), {
     refuse: false,
+    allowed: [],
     unknown: [],
   });
-  assertEquals(decide({ ...CLEAN, is_relay: true }, SETTINGS.refuse), { refuse: false, unknown: [] });
+  assertEquals(decide({ ...CLEAN, is_relay: true }, SETTINGS.refuse), {
+    refuse: false,
+    allowed: ['relay'],
+    unknown: [],
+  });
 });
 
 Deno.test('a relay is refused as a relay alone, never as a proxy or hosting', () => {
   const relay = { ...CLEAN, is_relay: true, is_hosting: true, is_resproxy: true };
-  assertEquals(decide(relay, SETTINGS.refuse), { refuse: false, unknown: [] });
-  assertEquals(decide(relay, ['vpn', 'proxy', 'hosting']), { refuse: false, unknown: [] });
+  const allowed: Verdict = { refuse: false, allowed: ['relay'], unknown: [] };
+  assertEquals(decide(relay, SETTINGS.refuse), allowed);
+  assertEquals(decide(relay, ['vpn', 'proxy', 'phoneproxy', 'hosting']), allowed);
   assertEquals(decide(relay, ['proxy', 'relay']), { refuse: true, signal: 'relay' });
   assertEquals(decide({ ...relay, is_vpn: true }, SETTINGS.refuse), { refuse: true, signal: 'vpn' });
+});
+
+Deno.test('a proxy on a phone network is refused as phoneproxy alone, and logged where it goes through', async () => {
+  const phone = { ...CLEAN, is_hosting: false, is_carrier: true, is_mobproxy: true };
+  assertEquals(decide(phone, SETTINGS.refuse), { refuse: false, allowed: ['phoneproxy'], unknown: [] });
+  assertEquals(decide(phone, ['proxy', 'phoneproxy']), { refuse: true, signal: 'phoneproxy' });
+  assertEquals(decide({ ...phone, is_carrier: false }, ['phoneproxy']), {
+    refuse: false,
+    allowed: ['proxy'],
+    unknown: [],
+  });
+  assertEquals(decide({ ...phone, is_vpn: true }, SETTINGS.refuse), { refuse: true, signal: 'vpn' });
+  assertEquals(decide({ is_vpn: false, is_tor: false }, ['phoneproxy']), {
+    refuse: false,
+    allowed: [],
+    unknown: ['phoneproxy'],
+  });
+
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (line: string) => lines.push(line);
+  try {
+    const api = stub(() => Response.json(phone));
+    assertEquals(await (await handler(SETTINGS, api.fetch)(signed('172.58.0.1'))).json(), {});
+  } finally {
+    console.log = log;
+  }
+  assertEquals(lines, [
+    "allowed 172.58.0.1: a proxy on a phone network, which VPNDETECTION_REFUSE doesn't name (phoneproxy)",
+  ]);
 });
 
 Deno.test('the lookup sends the key and the brand first in the User-Agent, and fails open', async () => {

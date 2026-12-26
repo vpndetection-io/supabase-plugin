@@ -87,12 +87,14 @@ All of them are secrets of the function (`supabase secrets set NAME=value`).
 
 | Secret | What it does |
 | --- | --- |
-| `VPNDETECTION_REFUSE` | Which kinds to refuse, separated by commas: `vpn`, `tor`, `proxy`, `relay`, `hosting`. The first three if you leave it out. |
+| `VPNDETECTION_REFUSE` | Which kinds to refuse, separated by commas: `vpn`, `tor`, `proxy`, `phoneproxy`, `relay`, `hosting`. The first three if you leave it out. |
 | `VPNDETECTION_NEVER_CHECK` | Addresses to let through without a lookup, separated by commas. |
 | `VPNDETECTION_API_KEY` | Your key. Without one everybody gets in. |
 | `BEFORE_USER_CREATED_HOOK_SECRET` | The hook's secret from step 3. |
 
-**Leave `relay` out**, since it means people on an iPhone with iCloud Private Relay, or at an office whose traffic leaves through a company gateway. Many relay addresses are in a hosting or a proxy network too, and the function doesn't hold that against them. `proxy` still costs you some people on [a phone network](https://docs.vpndetection.io/guides/relays?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin), where one phone with a proxy app marks an address that thousands share. If that is too many, set the list to `vpn,tor`.
+**Leave `relay` out**, since it means people on an iPhone with iCloud Private Relay, or at an office whose traffic leaves through a company gateway. Many relay addresses are in a hosting or a proxy network too, and the function doesn't hold that against them.
+
+On [a phone network](https://docs.vpndetection.io/guides/relays?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin), one phone with a proxy app marks an address that thousands of people share, so `proxy` lets those sign up and the log has `allowed 172.58.0.1: a proxy on a phone network`. Most proxies that do run on phones get in that way too. If the log shows more of them than you can take, add `phoneproxy` to the list, and some people on their phone's own network go with them.
 
 A kind your key's answers don't cover refuses nobody. The log says so each time, as in `allowed 128.100.5.23, unknown on this key: proxy`, and [the API reference](https://docs.vpndetection.io/api?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin) shows which keys cover it.
 
