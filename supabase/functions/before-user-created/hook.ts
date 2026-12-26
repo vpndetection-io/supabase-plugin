@@ -11,15 +11,16 @@ const API_URL = 'https://api.vpndetection.io';
 // sign-up through rather than failing it.
 const LOOKUP_BUDGET_MS = 3000;
 
-const PROXY_FLAGS = ['is_resproxy', 'is_dcproxy', 'is_ispproxy', 'is_mobproxy', 'is_pubproxy'];
+// The two kinds a phone with a proxy app is seen as. The others are servers, on whatever network.
+const PHONE_FLAGS = ['is_resproxy', 'is_mobproxy'];
 
 // Each signal a project can refuse, with the flags that raise it and how the refusal names it.
 const SIGNALS = {
   vpn: { flags: ['is_vpn'], label: 'a VPN' },
   tor: { flags: ['is_tor'], label: 'Tor' },
   relay: { flags: ['is_relay'], label: 'a privacy relay' },
-  proxy: { flags: PROXY_FLAGS, label: 'a proxy' },
-  phoneproxy: { flags: PROXY_FLAGS, label: 'a proxy on a phone network' },
+  proxy: { flags: ['is_dcproxy', 'is_ispproxy', 'is_pubproxy', ...PHONE_FLAGS], label: 'a proxy' },
+  phoneproxy: { flags: [...PHONE_FLAGS, 'is_carrier'], label: 'a proxy on a phone network' },
   hosting: { flags: ['is_hosting'], label: 'a hosting network' },
 } as const;
 
@@ -63,16 +64,21 @@ export function readSettings(get: (name: string) => string | undefined): Setting
   };
 }
 
-// A phone network puts thousands of people behind one address, and one phone with a proxy app marks it for all of
-// them, so `proxy` leaves those addresses to `phoneproxy`.
 function counts(signal: Signal, answer: Lookup): boolean {
-  if (answer['is_relay'] === true && NOT_FOR_RELAYS.includes(signal)) {
+  return answer['is_relay'] !== true || !NOT_FOR_RELAYS.includes(signal);
+}
+
+// A phone network puts thousands of people behind one address, and one phone with a proxy app marks it for all of
+// them, so there `proxy` leaves the two kinds a phone can be to `phoneproxy`.
+function raises(signal: Signal, answer: Lookup): boolean {
+  if (!counts(signal, answer)) {
     return false;
   }
-  if (signal === 'proxy') {
-    return answer['is_carrier'] !== true;
+  const phone = answer['is_carrier'] === true;
+  if (signal === 'phoneproxy') {
+    return phone && PHONE_FLAGS.some((flag) => answer[flag] === true);
   }
-  return signal !== 'phoneproxy' || answer['is_carrier'] !== false;
+  return SIGNALS[signal].flags.some((flag) => answer[flag] === true && !(phone && PHONE_FLAGS.includes(flag)));
 }
 
 // A flag the key's plan doesn't answer is missing, never false: it is reported as unknown, and refuses
@@ -81,8 +87,7 @@ export function decide(answer: Lookup, refuse: Signal[]): Verdict {
   if (answer['is_bogon'] === true) {
     return { refuse: false, allowed: [], unknown: [] };
   }
-  const raised = (signal: Signal) =>
-    counts(signal, answer) && SIGNALS[signal].flags.some((flag) => answer[flag] === true);
+  const raised = (signal: Signal) => raises(signal, answer);
   const refused = refuse.find(raised);
   if (refused !== undefined) {
     return { refuse: true, signal: refused };
@@ -154,7 +159,7 @@ export function handler(settings: Settings, fetchImpl: typeof fetch = fetch): (r
       return REFUSE(verdict.signal);
     }
     if (settings.refuse.includes('proxy') && verdict.allowed.includes('phoneproxy')) {
-      console.log(`allowed ${ip}: ${SIGNALS.phoneproxy.label}, which VPNDETECTION_REFUSE doesn't name (phoneproxy)`);
+      console.log(`allowed ${ip}: ${SIGNALS.phoneproxy.label} (phoneproxy)`);
     }
     if (verdict.unknown.length > 0) {
       console.log(`allowed ${ip}, unknown on this key: ${verdict.unknown.join(', ')}`);

@@ -112,6 +112,12 @@ Deno.test('a proxy on a phone network is refused as phoneproxy alone, and logged
     unknown: [],
   });
   assertEquals(decide({ ...phone, is_vpn: true }, SETTINGS.refuse), { refuse: true, signal: 'vpn' });
+  assertEquals(decide({ ...phone, is_ispproxy: true }, SETTINGS.refuse), { refuse: true, signal: 'proxy' });
+  assertEquals(decide({ is_resproxy: true, is_mobproxy: false }, ['phoneproxy']), {
+    refuse: false,
+    allowed: ['proxy'],
+    unknown: ['phoneproxy'],
+  });
   assertEquals(decide({ is_vpn: false, is_tor: false }, ['phoneproxy']), {
     refuse: false,
     allowed: [],
@@ -127,9 +133,7 @@ Deno.test('a proxy on a phone network is refused as phoneproxy alone, and logged
   } finally {
     console.log = log;
   }
-  assertEquals(lines, [
-    "allowed 172.58.0.1: a proxy on a phone network, which VPNDETECTION_REFUSE doesn't name (phoneproxy)",
-  ]);
+  assertEquals(lines, ['allowed 172.58.0.1: a proxy on a phone network (phoneproxy)']);
 });
 
 Deno.test('the lookup sends the key and the brand first in the User-Agent, and fails open', async () => {
