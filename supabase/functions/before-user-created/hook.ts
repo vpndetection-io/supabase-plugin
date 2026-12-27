@@ -56,12 +56,31 @@ export function readSettings(get: (name: string) => string | undefined): Setting
   }
   return {
     apiKey: (get('VPNDETECTION_API_KEY') ?? '').trim(),
-    hookSecret: (get('BEFORE_USER_CREATED_HOOK_SECRET') ?? '').replace(/^v1,whsec_/, '').trim(),
+    hookSecret: (get('BEFORE_USER_CREATED_HOOK_SECRET') ?? '').trim().replace(/^v1,whsec_/, ''),
     refuse: refuse as Signal[],
     // The project's own servers: an invite or a generated link carries the caller's address, and nothing
     // in the payload says so.
-    neverCheck: new Set(list(get('VPNDETECTION_NEVER_CHECK'))),
+    neverCheck: new Set(list(get('VPNDETECTION_NEVER_CHECK')).flatMap(neverChecked)),
   };
+}
+
+// One address has one spelling here, however the project or Supabase writes it. Null for text that is no address.
+function canonical(text: string): string | null {
+  if (!text.includes(':') && !/^\d{1,3}(\.\d{1,3}){3}$/.test(text)) {
+    return null;
+  }
+  return URL.parse(text.includes(':') ? `http://[${text}]` : `http://${text}`)?.hostname ?? null;
+}
+
+// An entry that is no address matches nobody. It's named in the log and left out, since a function that didn't start would
+// stop every sign-up.
+function neverChecked(item: string): string[] {
+  const address = canonical(item);
+  if (address === null) {
+    console.error(`VPNDETECTION_NEVER_CHECK names ${item}, which is no whole IP address, so it matches nobody`);
+    return [];
+  }
+  return [address];
 }
 
 function counts(signal: Signal, answer: Lookup): boolean {
@@ -142,7 +161,11 @@ export function handler(settings: Settings, fetchImpl: typeof fetch = fetch): (r
       return Response.json({ error: 'not signed with this hook secret' }, { status: 401 });
     }
     const ip = typeof payload.metadata?.ip_address === 'string' ? payload.metadata.ip_address.trim() : '';
-    if (ip === '' || settings.neverCheck.has(ip)) {
+    if (ip === '') {
+      console.error('Supabase sent no IP address, so this sign-up is not checked');
+      return ALLOW();
+    }
+    if (settings.neverCheck.has(canonical(ip) ?? ip)) {
       return ALLOW();
     }
     if (settings.apiKey === '') {
@@ -151,6 +174,10 @@ export function handler(settings: Settings, fetchImpl: typeof fetch = fetch): (r
     }
     const answer = await lookup(ip, settings.apiKey, fetchImpl);
     if (answer === null) {
+      return ALLOW();
+    }
+    if (answer['is_bogon'] === true) {
+      console.error(`allowed ${ip}, not checked: it is a private address, so Supabase saw your own server or proxy`);
       return ALLOW();
     }
     const verdict = decide(answer, settings.refuse);

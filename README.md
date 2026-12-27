@@ -37,6 +37,7 @@ Take a key from [the console](https://app.vpndetection.io/api/keys?utm_source=re
 
 ```console
 git clone --depth 1 https://github.com/vpndetection-io/supabase-plugin
+mkdir -p supabase/functions
 cp -r supabase-plugin/supabase/functions/before-user-created supabase/functions/
 supabase secrets set VPNDETECTION_API_KEY=<your key>
 supabase functions deploy before-user-created --no-verify-jwt
@@ -76,7 +77,7 @@ If you get a user, the lie was ignored. Delete that user, turn on a real VPN, an
 The hook sees whoever talks to Supabase. When that is the visitor's browser or phone, all is well. When it is your server, it judges your server, and lets everybody in or keeps everybody out:
 
 - **A form that posts to your own backend**, such as a Next.js server action that calls `signUp`. Have it pass the visitor's address on in `Sb-Forwarded-For`, with a secret key, [as Supabase describes](https://supabase.com/docs/guides/auth/rate-limits/ip-forwarding). Take that address from your framework and not from the raw header ([how, for each](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=supabase-plugin)).
-- **Invites and sign-up links** that your server creates. Put its address in `VPNDETECTION_NEVER_CHECK`.
+- **Invites and sign-up links** that your server creates. Put its address in `VPNDETECTION_NEVER_CHECK`. If your server has a private address such as `10.0.0.5`, those get in anyway, and the log says so.
 - **`auth.admin.createUser`** never calls the hook, so those users aren't checked at all.
 
 Every other way to become a user goes through it: a password, a magic link, a phone number, an anonymous session, "Continue with Google". After that last one your page has the message in its own URL, as `error_description`. Someone who already has an account isn't looked up when they sign in.
@@ -88,7 +89,7 @@ All of them are secrets of the function (`supabase secrets set NAME=value`).
 | Secret | What it does |
 | --- | --- |
 | `VPNDETECTION_REFUSE` | Which kinds to refuse, separated by commas: `vpn`, `tor`, `proxy`, `phoneproxy`, `relay`, `hosting`. The first three if you leave it out. |
-| `VPNDETECTION_NEVER_CHECK` | Addresses to let through without a lookup, separated by commas. |
+| `VPNDETECTION_NEVER_CHECK` | Addresses to let through without a lookup, separated by commas. It takes no ranges, and the log names an entry it can't read. |
 | `VPNDETECTION_API_KEY` | Your key. Without one everybody gets in. |
 | `BEFORE_USER_CREATED_HOOK_SECRET` | The hook's secret from step 3. |
 
