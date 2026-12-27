@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.1 - 2026-12-27
+
+### Fixes
+
+- Start when the hook's secret was pasted with a space or a newline in front, which used to stop every sign-up ([`c6805b6`](https://github.com/vpndetection-io/supabase-plugin/commit/c6805b6c800791530106b4e6f980cd245630d6cc))
+- Match an IPv6 address in `VPNDETECTION_NEVER_CHECK` however it's spelled, and name a range or a typo there in the log ([`c6805b6`](https://github.com/vpndetection-io/supabase-plugin/commit/c6805b6c800791530106b4e6f980cd245630d6cc))
+- Log a sign-up that came with no address or a private one, since nobody checked it ([`c6805b6`](https://github.com/vpndetection-io/supabase-plugin/commit/c6805b6c800791530106b4e6f980cd245630d6cc))
+- Have the first install step make the functions folder in a project that has none ([`c6805b6`](https://github.com/vpndetection-io/supabase-plugin/commit/c6805b6c800791530106b4e6f980cd245630d6cc))
+
 ## 1.1.0 - 2026-12-26
 
 ### Features
