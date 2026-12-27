@@ -194,7 +194,9 @@ async function errors(run: () => Promise<void> | void): Promise<string[]> {
 
 Deno.test('a secret pasted with a space, and an address in another spelling, are read as meant', async () => {
   const rules = (name: string, value: string) => readSettings((asked) => (asked === name ? value : undefined));
-  assertEquals(rules('BEFORE_USER_CREATED_HOOK_SECRET', ` v1,whsec_${SECRET}\n`).hookSecret, SECRET);
+  for (const pasted of [` v1,whsec_${SECRET}\n`, `v1,whsec_ ${SECRET}`]) {
+    assertEquals(rules('BEFORE_USER_CREATED_HOOK_SECRET', pasted).hookSecret, SECRET);
+  }
   const settings = { ...SETTINGS, neverCheck: rules('VPNDETECTION_NEVER_CHECK', '2001:DB8:0::1').neverCheck };
   const api = stub(() => Response.json({ ...CLEAN, is_vpn: true }));
   assertEquals(await (await handler(settings, api.fetch)(signed('2001:db8::1'))).json(), {});
@@ -204,11 +206,11 @@ Deno.test('a secret pasted with a space, and an address in another spelling, are
 Deno.test('a range or a typo among the addresses never checked is named in the log', async () => {
   const lines = await errors(() => {
     const settings = readSettings((name) =>
-      name === 'VPNDETECTION_NEVER_CHECK' ? '203.0.113.0/28, 203.0.113, 203.0.113.9' : undefined
+      name === 'VPNDETECTION_NEVER_CHECK' ? '203.0.113.0/28, 203.0.113, 203.0.113.010, 203.0.113.9' : undefined
     );
     assertEquals([...settings.neverCheck], ['203.0.113.9']);
   });
-  assertEquals(lines.length, 2);
+  assertEquals(lines.length, 3);
   assertMatch(lines[0], /names 203\.0\.113\.0\/28, which is no whole IP address/);
 });
 

@@ -56,7 +56,7 @@ export function readSettings(get: (name: string) => string | undefined): Setting
   }
   return {
     apiKey: (get('VPNDETECTION_API_KEY') ?? '').trim(),
-    hookSecret: (get('BEFORE_USER_CREATED_HOOK_SECRET') ?? '').trim().replace(/^v1,whsec_/, ''),
+    hookSecret: (get('BEFORE_USER_CREATED_HOOK_SECRET') ?? '').trim().replace(/^v1,whsec_/, '').trim(),
     refuse: refuse as Signal[],
     // The project's own servers: an invite or a generated link carries the caller's address, and nothing
     // in the payload says so.
@@ -64,9 +64,10 @@ export function readSettings(get: (name: string) => string | undefined): Setting
   };
 }
 
-// One address has one spelling here, however the project or Supabase writes it. Null for text that is no address.
+// One address has one spelling here, however the project or Supabase writes it. Null for text that is no address, and for
+// an IPv4 one with a leading zero, which the URL parser would read as another address.
 function canonical(text: string): string | null {
-  if (!text.includes(':') && !/^\d{1,3}(\.\d{1,3}){3}$/.test(text)) {
+  if (!text.includes(':') && !/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(text)) {
     return null;
   }
   return URL.parse(text.includes(':') ? `http://[${text}]` : `http://${text}`)?.hostname ?? null;
