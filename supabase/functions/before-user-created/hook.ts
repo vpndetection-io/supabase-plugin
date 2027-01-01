@@ -11,15 +11,16 @@ const API_URL = 'https://api.vpndetection.io';
 // sign-up through rather than failing it.
 const LOOKUP_BUDGET_MS = 3000;
 
-// The two kinds a phone with a proxy app is seen as. The others are servers, on whatever network.
-const PHONE_FLAGS = ['is_resproxy', 'is_mobproxy'];
+// What a phone network's address is marked as by a proxy app on one phone behind it, or by one public proxy. A
+// datacenter or ISP proxy is a server on whatever network.
+const PHONE_FLAGS = ['is_resproxy', 'is_mobproxy', 'is_pubproxy'];
 
 // Each signal a project can refuse, with the flags that raise it and how the refusal names it.
 const SIGNALS = {
   vpn: { flags: ['is_vpn'], label: 'a VPN' },
   tor: { flags: ['is_tor'], label: 'Tor' },
   relay: { flags: ['is_relay'], label: 'a privacy relay' },
-  proxy: { flags: ['is_dcproxy', 'is_ispproxy', 'is_pubproxy', ...PHONE_FLAGS], label: 'a proxy' },
+  proxy: { flags: ['is_dcproxy', 'is_ispproxy', ...PHONE_FLAGS], label: 'a proxy' },
   phoneproxy: { flags: [...PHONE_FLAGS, 'is_carrier'], label: 'a proxy on a phone network' },
   hosting: { flags: ['is_hosting'], label: 'a hosting network' },
 } as const;
@@ -88,8 +89,8 @@ function counts(signal: Signal, answer: Lookup): boolean {
   return answer['is_relay'] !== true || !NOT_FOR_RELAYS.includes(signal);
 }
 
-// A phone network puts thousands of people behind one address, and one phone with a proxy app marks it for all of
-// them, so there `proxy` leaves the two kinds a phone can be to `phoneproxy`.
+// A phone network puts thousands of people behind one address, and one of them can mark it for all, so there `proxy`
+// leaves PHONE_FLAGS to `phoneproxy`.
 function raises(signal: Signal, answer: Lookup): boolean {
   if (!counts(signal, answer)) {
     return false;
