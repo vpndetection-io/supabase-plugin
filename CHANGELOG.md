@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.1.2 - 2027-01-01
+
+### Fixes
+
+- Let people on a phone network sign up where one public proxy marks the address they all share. `proxy` no longer refuses a public proxy there, as it already let a residential or mobile one by. Datacenter and ISP proxies are still refused. The log names each sign-up let in this way, and adding `phoneproxy` to `VPNDETECTION_REFUSE` refuses them again ([`cdfa0f3`](https://github.com/vpndetection-io/supabase-plugin/commit/cdfa0f3ca2b9dd3ee467d3f6179b04b9dde618c9))
+
 ## 1.1.1 - 2026-12-27
 
 ### Fixes
